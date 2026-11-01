@@ -2,12 +2,15 @@
 
 ## Unreleased
 
+## 0.6.2
+
 - Added uppercase `D` to toggle show-all / hide duplicates (identical audio hashes
   or matching artist/title, ignoring ASCII case and extra whitespace) in the
   browser and active queue. Preserves the current stream and list snapshots,
   supports shuffle/refresh, and remembers the preference without editing saved lists.
 - AppImage builds now use `osu-music-player-<VERSION>-x86_64.AppImage` and matching
   checksum/manifest filenames, with the release number read from `VERSION`.
+
 ## 0.6.1
 
 - Added `m` to mute/unmute independently of the volume setting, with a muted status

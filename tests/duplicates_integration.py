@@ -10,10 +10,7 @@ from tui_integration import Session, write_library
 from collections_integration import saved
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--player-binary", default=str(Path(__file__).resolve().parent.parent / "bin/osu-player"))
-    args = parser.parse_args()
+def exercise(player):
     with tempfile.TemporaryDirectory(prefix="osu-duplicates-", dir="/tmp/opencode" if Path("/tmp/opencode").is_dir() else None) as temporary:
         root = Path(temporary)
         paths = []
@@ -30,7 +27,7 @@ def main():
         library = root / "library.ndjson"
         write_library(library, records)
         config = root / "config"
-        with Session(args.player_binary, library, XDG_CONFIG_HOME=str(config)) as session:
+        with Session(player, library, XDG_CONFIG_HOME=str(config)) as session:
             session.expect("Matches: 3", "Dups: all", "State: stopped")
             session.send("fgjfjfg")
             saved(config / "osu-player/collections/lists.json", lambda data: len(data["favorites"]) == 3)
@@ -60,7 +57,7 @@ def main():
             session.expect("Dups: hidden", "Matches: 2")
             session.send("q"); session.finish()
         assert json.loads((config / "osu-player/settings.json").read_text())["hide_duplicates"] is True
-        with Session(args.player_binary, library, XDG_CONFIG_HOME=str(config)) as session:
+        with Session(player, library, XDG_CONFIG_HOME=str(config)) as session:
             session.expect("Dups: hidden", "Matches: 2", "State: stopped", "Now: No track selected")
             session.send("/D")
             session.expect("Search: D_", "Dups: hidden", "Matches: 2")  # D is text, not a global toggle.
@@ -73,7 +70,7 @@ def main():
         records[0]["audio_hash"] = hashlib.sha256(b"different-encoding").hexdigest()
         write_library(library, records)
         metadata_config = root / "metadata-config"
-        with Session(args.player_binary, library, XDG_CONFIG_HOME=str(metadata_config)) as session:
+        with Session(player, library, XDG_CONFIG_HOME=str(metadata_config)) as session:
             session.expect("Matches: 3", "Dups: all")
             session.send("j\n mD")
             session.expect("Matches: 2", "Dups: hidden", "Now: Duplicates — Beta", "State: paused", "muted")
@@ -83,6 +80,13 @@ def main():
             session.expect("Matches: 3", "Dups: all", "Now:  duplicates  —   bEtA")
             session.send("q"); session.finish()
     print("Duplicate audio/artist-title PTY tests passed: listing/queue updates, pause/current retention, search, refresh, restart and no autoplay")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--player-binary", default=str(Path(__file__).resolve().parent.parent / "bin/osu-player"))
+    args = parser.parse_args()
+    exercise(args.player_binary)
 
 
 if __name__ == "__main__":

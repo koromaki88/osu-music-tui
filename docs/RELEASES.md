@@ -10,6 +10,41 @@ All package validation used synthetic libraries/audio and fake services only.
 It did not launch the game, scan a real library, install or publish packages,
 or create commits/tags.
 
+## 0.6.2 — reversible duplicate filtering
+
+Both formats were rebuilt and passed validation. Native `make -j4 test test-indexer`
+passed before packaging; native and synthetic indexer tests also passed within each
+build. Extracted-package tests exercise identical audio and normalized artist/title
+matching, immediate browser/queue updates, current-track and pause/mute retention,
+favorites snapshots, refresh, saved preference, and restart without autoplay.
+
+| Artifact | Size | Result |
+|---|---|---|
+| `artifacts/dist/osu-music-player-0.6.2-x86_64.AppImage` | 101.3 MiB | Passed `make test-appimage` |
+| `artifacts/arch/osu-music-player-0.6.2-1-x86_64.pkg.tar.zst` | 4.5 MiB | Passed `make test-arch-package`; system .NET, no `--nodeps` |
+
+- **AppImage SHA-256:** `33de4a89b347c1a31df9f4d17075ab3cc268cf24684abf444266c6a5c10100f1`
+- **Arch SHA-256:** `b7d2913c1adcd5f1291719c57014019a5734f1d0e00166391659c0609e240d9b`
+- **Evidence:** `artifacts/releases/0.6.2/verified-artifacts.json`, `arch-PKGINFO.txt`,
+  `native-logs/`, `appimage-logs/`, and `arch-logs/`. Both adjacent checksum files and
+  package/manifest versions were independently verified.
+- **Release notes:** root `osu-player-0.6.2-release-notes.md`, copied to
+  `artifacts/releases/0.6.2/release-notes.md`.
+- **Preserved:** older packages and sidecars remain in place; the previous Arch
+  recipe was copied to `artifacts/releases/0.6.1/arch/PKGBUILD` before replacement.
+
+AppImage relocation, no installed .NET/tools, standalone minimal-container indexing,
+CA fallback selection/gate, and dummy WAV/MP3/Ogg playback passed. Its baseline is
+x86-64/glibc 2.36 with .NET runtime 10.0.13. Existing collections, overlay, fake Discord,
+isolated Last.fm HTTPS, settings and version regressions also passed.
+
+Arch now passes makepkg runtime/build dependency checks using the pacman-managed
+system .NET SDK/runtime; installation and transaction-time dependency resolution
+remain untested. AppImage FUSE mounting and CMake/Ninja remain unverified. No game
+launch, real-library scan, installation, publication, commit or tag occurred. Public
+distribution remains blocked on licensing/source-compliance review. This validation
+record was added after building and is not embedded in the candidates.
+
 ## 0.6.1 — independent mute and shared release version
 
 Both formats were rebuilt and passed package validation. Native `make -j4 test`

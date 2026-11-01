@@ -13,6 +13,7 @@ from discord_integration import tui_tests as exercise_discord
 from lastfm_integration import exercise_lastfm_https
 from collections_integration import exercise as exercise_collections
 from overlay_integration import exercise as exercise_overlay
+from duplicates_integration import exercise as exercise_duplicates
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -80,6 +81,7 @@ def main():
         write_library(exported, records)
         exercise_ui(player, exported)
         exercise_settings(player, exported, root)
+        exercise_duplicates(player)
         exercise_lastfm_setup(player, exported, root)
         collections_root = root / "collections"
         collections_root.mkdir()
