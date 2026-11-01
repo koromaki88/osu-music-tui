@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <span>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -18,6 +19,11 @@ public:
     // Preserve the supplied scope order; inspect only those tracks. Stale
     // out-of-range indices are omitted, as in the browser's previous filtering.
     [[nodiscard]] std::vector<std::size_t> search(std::string_view query, std::span<const std::size_t> scope) const;
+    // Group matching nonempty audio hashes OR complete normalized artist/title
+    // pairs (original or display fields), transitively within this scope. Keep
+    // first entries in scope order, preferring the current track when present.
+    [[nodiscard]] std::vector<std::size_t> unique_tracks(std::span<const std::size_t> scope,
+        std::optional<std::size_t> preferred = {}) const;
 
 private:
     std::vector<Track> tracks_;

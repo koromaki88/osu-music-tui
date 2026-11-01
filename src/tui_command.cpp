@@ -309,7 +309,8 @@ void render(const PlayerController& player, const LibraryView& view, const bool 
     const std::string summary = "Library: " + std::to_string(player.library().tracks().size()) +
         " | Matches: " + std::to_string(view.matches().size()) +
         " | Shuffle: " + (player.shuffle() ? "on" : "off") +
-         " | Repeat: " + std::string{repeat_name(player.repeat())} + (refreshing ? " | Index: running" : "");
+         " | Repeat: " + std::string{repeat_name(player.repeat())} +
+         " | Dups: " + (player.hide_duplicates() ? "hidden" : "all") + (refreshing ? " | Index: running" : "");
     draw(1, 0, summary, columns);
     if (panel.kind == InfoPanel::Kind::none) {
         draw(2, 0, discord_setup.active ? "Discord Application ID: " + discord_setup.input + "_" :
@@ -497,6 +498,7 @@ int run_tui_command(RefreshOptions options)
     player.set_volume(saved_settings.volume);
     player.set_shuffle(saved_settings.shuffle);
     player.set_repeat(saved_settings.repeat);
+    player.set_hide_duplicates(saved_settings.hide_duplicates);
     view.set_query(saved_settings.search);
     bool discord_enabled = saved_settings.discord_enabled;
     std::string discord_application_id = saved_settings.discord_application_id;
@@ -548,8 +550,13 @@ int run_tui_command(RefreshOptions options)
     const auto source_name = [&] { return browse == Browse::library ? std::string{"Library"} :
         browse == Browse::favorites ? std::string{"Favorites"} : "Playlist: " + playlist_name; };
     const auto apply_scope = [&](const std::string& selected) {
-        if (browse == Browse::library) { view.set_scope(std::nullopt, selected); }
-        else { view.set_scope(collections.data->resolve(player.library(), browse == Browse::favorites, playlist_name), selected); }
+        if (browse == Browse::library && !player.hide_duplicates()) { view.set_scope(std::nullopt, selected); }
+        else {
+            auto indices = browse == Browse::library ? player.library().search("") :
+                collections.data->resolve(player.library(), browse == Browse::favorites, playlist_name);
+            if (player.hide_duplicates()) { indices = player.library().unique_tracks(indices, player.current_index()); }
+            view.set_scope(std::move(indices), selected);
+        }
     };
     const auto select_source = [&](const Browse next, std::string name = {}) {
         std::string selected;
@@ -560,7 +567,8 @@ int run_tui_command(RefreshOptions options)
         if (const auto selected = view.selected_index()) {
             if (browse == Browse::library && queue_source == "Library") { player.play_track(*selected); }
             else {
-                player.play_queue(view.scope() ? *view.scope() : player.library().search(""), *selected, browse != Browse::library);
+                player.play_queue(browse == Browse::library ? player.library().search("") :
+                    collections.data->resolve(player.library(), browse == Browse::favorites, playlist_name), *selected, browse != Browse::library);
                 queue_source = source_name();
             }
         }
@@ -572,6 +580,7 @@ int run_tui_command(RefreshOptions options)
     bool running = true;
     auto next_frame = std::chrono::steady_clock::now();
     auto next_collection_poll = next_frame;
+    std::optional<std::size_t> browser_current;
     while (running && !interrupted) {
         if (collections_store && std::chrono::steady_clock::now() >= next_collection_poll) {
             next_collection_poll = std::chrono::steady_clock::now() + std::chrono::milliseconds{100};
@@ -631,6 +640,14 @@ int run_tui_command(RefreshOptions options)
             }
             notice = std::move(event->message);
             next_frame = std::chrono::steady_clock::now();
+        }
+        if (browser_current != player.current_index()) {
+            browser_current = player.current_index();
+            if (player.hide_duplicates()) {
+                std::string selected;
+                if (const auto index = view.selected_index()) { selected = player.library().tracks()[*index].stable_id; }
+                apply_scope(selected);
+            }
         }
         int rows{};
         int columns{};
@@ -748,6 +765,13 @@ int run_tui_command(RefreshOptions options)
                             (void)view.select_index(*current);
                         }
                     } else { notice = "No current track to jump to."; }
+                } else if (result != KEY_CODE_YES && key == 'D') {
+                    std::string selected;
+                    if (const auto index = view.selected_index()) { selected = player.library().tracks()[*index].stable_id; }
+                    player.set_hide_duplicates(!player.hide_duplicates());
+                    apply_scope(selected);
+                    notice = player.hide_duplicates() ? "Duplicates hidden (audio or artist/title); active queue updated." :
+                        "Showing all tracks; active queue updated.";
                 } else if (result != KEY_CODE_YES && key == 'O') {
                     overlay_enabled = !overlay_enabled;
                     if (overlay) {
@@ -804,7 +828,7 @@ int run_tui_command(RefreshOptions options)
         if (discord) { discord->publish(playback_events, player.playback_snapshot()); }
         if (lastfm) { lastfm->publish(playback_events, player.playback_snapshot()); }
         const Settings current_settings{player.volume(), player.shuffle(), player.repeat(),
-                                         searching ? saved_query : view.query(), discord_enabled, discord_application_id, lastfm_enabled, overlay_enabled};
+                                         searching ? saved_query : view.query(), discord_enabled, discord_application_id, lastfm_enabled, overlay_enabled, player.hide_duplicates()};
         if (settings_writable && current_settings != saved_settings) {
             try {
                 save_settings(*config_path, current_settings);

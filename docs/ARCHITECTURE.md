@@ -93,6 +93,18 @@ the whole library and probe results are not persisted in the library cache.
 
 ## Collections and scoped queues
 
+Duplicate visibility is a reversible runtime policy, separate from constructor-level
+per-set/audio consolidation. `Library::unique_tracks` groups an ordered scope by
+nonempty audio hash or complete artist/title pairs (original and display fields).
+Pairs use ASCII case folding and trimmed/collapsed ASCII whitespace. A scope-local
+union-find resolves transitive hash/name matches before choosing the first entry,
+or the preferred current entry; missing metadata never creates name matches.
+The controller retains unfiltered canonical
+`queue_order_` for the active snapshot and filters/re-expands `queue_` without touching
+the decoder or playback monitor. Refresh remaps the full snapshot before filtering.
+The browser applies the same policy before search, scoped to its own selected list;
+new playback queues receive full list membership so showing all can restore duplicates.
+
 `collections.hpp` exposes the store API, snapshots and centralized capacity limits.
 `collections.cpp` owns one sleeping worker and a bounded FIFO edit mailbox.
 `collections_model.cpp` handles edits, validation and reference lookup;

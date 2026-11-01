@@ -175,6 +175,53 @@ void test_invalid_input()
         "malformed JSON is rejected");
 }
 
+void test_duplicate_groups()
+{
+    std::vector<osu_player::Track> tracks;
+    const auto add = [&](std::string artist, std::string title, std::string hash) {
+        osu_player::Track track;
+        track.stable_id = std::to_string(tracks.size());
+        track.beatmap_set_id = track.stable_id;
+        track.artist = std::move(artist); track.title = std::move(title); track.audio_hash = std::move(hash);
+        tracks.push_back(std::move(track));
+    };
+    add(" Artist \t Name ", " SONG  Title ", "hash-a");
+    add("artist name", "song title", "hash-b");
+    add("Other", "Recording", "hash-b"); // Hash/metadata bridge.
+    add("Other", "Different", "hash-c");
+    add("Different", "Recording", "hash-d");
+    add(" ", "song title", "");
+    add("", "song title", "");
+    add("artist name", "\t", "");
+    add("artist name", "", "");
+    add("Original", "Name", "hash-e");
+    tracks.back().artist_unicode = "表示"; tracks.back().title_unicode = "曲";
+    add("Another", "Translation", "hash-f");
+    tracks.back().artist_unicode = "表示"; tracks.back().title_unicode = "曲";
+    add("Original", "Name", "hash-g"); // Original names match despite display differences.
+    tracks.back().artist_unicode = "別"; tracks.back().title_unicode = "別曲";
+    const osu_player::Library library{std::move(tracks)};
+    const auto index = [&](const std::size_t id) {
+        const auto& entries = library.tracks();
+        return static_cast<std::size_t>(std::find_if(entries.begin(), entries.end(), [&](const auto& track) {
+            return track.stable_id == std::to_string(id);
+        }) - entries.begin());
+    };
+    std::vector<std::size_t> scope;
+    for (std::size_t id = 0; id < 12; ++id) { scope.push_back(index(id)); }
+    expect(library.unique_tracks(scope) == std::vector<std::size_t>({index(0), index(3), index(4),
+        index(5), index(6), index(7), index(8), index(9)}),
+        "hash or normalized original/display names form transitive groups; incomplete names stay separate");
+    expect(library.unique_tracks(scope, index(2)) == std::vector<std::size_t>({index(2), index(3), index(4),
+        index(5), index(6), index(7), index(8), index(9)}), "preferred track wins entire bridged group");
+    const std::vector<std::size_t> subset{index(2), index(0), library.tracks().size()};
+    expect(library.unique_tracks(subset, index(1)) == std::vector<std::size_t>({index(2), index(0)}),
+        "out-of-scope bridge/preference cannot collapse separate scoped tracks; invalid indices ignored");
+    const std::vector<std::size_t> reversed{index(1), index(0)};
+    expect(library.unique_tracks(reversed) == std::vector<std::size_t>({index(1)}), "first scope entry wins");
+    expect(library.unique_tracks({}).empty(), "empty duplicate scope is safe");
+}
+
 }  // namespace
 
 int main()
@@ -183,6 +230,7 @@ int main()
     test_search();
     test_construction_matches_reference();
     test_invalid_input();
+    test_duplicate_groups();
 
     if (failures != 0) {
         std::cerr << failures << " test(s) failed\n";

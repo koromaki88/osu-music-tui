@@ -112,6 +112,10 @@ Settings load_settings(const std::filesystem::path& path)
             settings.overlay_enabled = json_object_get_boolean(enabled) != 0;
         }
     }
+    if (const auto value = field(root.get(), "hide_duplicates")) {
+        if (!json_object_is_type(value, json_type_boolean)) { invalid(); }
+        settings.hide_duplicates = json_object_get_boolean(value) != 0;
+    }
     return settings;
 }
 
@@ -121,6 +125,7 @@ void save_settings(const std::filesystem::path& path, const Settings& settings)
     json_object_object_add(root.get(), "version", json_object_new_int(1));
     json_object_object_add(root.get(), "volume", json_object_new_double(static_cast<double>(settings.volume)));
     json_object_object_add(root.get(), "shuffle", json_object_new_boolean(settings.shuffle));
+    json_object_object_add(root.get(), "hide_duplicates", json_object_new_boolean(settings.hide_duplicates));
     json_object_object_add(root.get(), "repeat", json_object_new_string(settings.repeat == RepeatMode::one ? "one" :
         settings.repeat == RepeatMode::all ? "all" : "off"));
     json_object_object_add(root.get(), "search", json_object_new_string(settings.search.c_str()));

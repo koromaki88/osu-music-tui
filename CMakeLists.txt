@@ -152,6 +152,8 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui_integration.py --player-binary $<TARGET_FILE:osu-player>)
     add_test(NAME collections-ui COMMAND Python3::Interpreter
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/collections_integration.py --player-binary $<TARGET_FILE:osu-player>)
+    add_test(NAME duplicates-ui COMMAND Python3::Interpreter
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/duplicates_integration.py --player-binary $<TARGET_FILE:osu-player>)
     add_test(NAME overlay COMMAND Python3::Interpreter
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/overlay_integration.py --player-binary $<TARGET_FILE:osu-player>)
     set_tests_properties(overlay browser-overlay PROPERTIES RESOURCE_LOCK obs_overlay_port)

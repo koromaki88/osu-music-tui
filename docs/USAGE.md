@@ -47,6 +47,7 @@ handled signals restore terminal settings.
 | Left / Right, `h` / `l` | Seek backward/forward five seconds |
 | `+` / `-` | Volume in 5% steps |
 | `m` | Mute/unmute without changing the volume setting |
+| `D` (uppercase) | Toggle all tracks / hide duplicates (audio or artist/title); also updates the active queue |
 | `s` | Toggle shuffle |
 | `R` | Cycle repeat off → one → all |
 | `x` | Stop and rewind |
@@ -116,6 +117,32 @@ credential input take precedence: `?`/`i` typed there do not open panels. Text i
 sanitized and bounded, including local paths; unusually long fields may be truncated.
 
 ### Queue behavior
+
+Uppercase `D` toggles duplicate visibility, remembered in preferences. `Dups: all`
+or `Dups: hidden` appears in the summary. Entries count as duplicates if they have
+identical nonempty audio hashes **or** the same complete artist/title pair, using
+either original or displayed names. Name matching ignores ASCII case and trims/
+collapses ASCII whitespace; non-ASCII characters remain exact. Missing artist or
+title does not produce a name match. Matching titles alone do not count. Different
+encodings or recordings with identical artist/title now collapse too, including
+versions/remixes with unchanged names. Connected matches form one group within
+each list (for example, a hash match followed by a name match).
+This does not undo indexing's existing per-set/audio consolidation
+of repeated difficulties: “all” means all indexed song entries.
+
+The toggle updates both the browser and active playback queue immediately without
+reloading/seeking the current track or changing pause/mute/repeat. It keeps the
+current entry as the representative of its duplicate group when present in the list;
+otherwise the first entry in that list wins. Deduplication applies before search,
+so searching for another duplicate's mapper/title may yield no result in hidden mode.
+
+Favorites/playlists are filtered within their own membership, without deleting
+saved references. The active queue keeps its original membership snapshot, even
+if its saved list was edited/deleted meanwhile. Showing all restores that snapshot's
+duplicates, not unrelated library tracks or newer list edits. Unshuffled queues
+restore canonical list order; shuffled queues retain surviving order/history and
+append restored entries in shuffled order. Ordinary browsing/search still does not
+change playback. `D` is blocked in panels/text entry like other library actions.
 
 - **EOF:** advances automatically. Repeat-one affects EOF, not manual next/previous.
 - **Navigation:** manual next/previous starts playback even from pause/stop.

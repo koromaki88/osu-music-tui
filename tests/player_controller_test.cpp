@@ -466,6 +466,60 @@ void test_mute()
     check(player.volume() == 0.0F && fixture.audio->volume() == 0.0F, "unmute never invents volume when chosen level is zero");
 }
 
+void test_duplicate_toggle(const bool metadata_match = false)
+{
+    Fixture fixture{4};
+    auto& player = fixture.controller;
+    auto tracks = make_library(4).tracks();
+    tracks[2].audio_hash = std::string(64, 'b');
+    tracks[3].audio_hash = std::string(64, 'c');
+    if (metadata_match) {
+        tracks[1].audio_hash = std::string(64, 'd');
+        tracks[1].title = tracks[0].title;
+        tracks[1].artist = "ARTIST";
+    }
+    player.replace_library(osu_player::Library{tracks});
+    player.play_track(1);
+    player.seek(500ms);
+    player.pause();
+    const auto session = player.playback_snapshot()->session_id;
+    const auto loads = fixture.audio->attempts.size();
+    (void)player.take_playback_events();
+    player.set_hide_duplicates(true);
+    check(player.queue() == std::vector<std::size_t>({1,2,3}), "current duplicate is retained instead of first representative");
+    check(player.current_index() == 1 && player.position() == 500ms && player.state() == PlayerState::paused &&
+        fixture.audio->attempts.size() == loads && player.playback_snapshot()->session_id == session &&
+        player.take_playback_events().events.empty(), "toggle preserves decoder, cursor, time, pause and listening identity");
+    player.set_hide_duplicates(false);
+    check(player.queue() == std::vector<std::size_t>({0,1,2,3}) && player.current_index() == 1, "show all restores canonical queue without restarting");
+    player.set_shuffle(true);
+    const auto shuffled = player.queue();
+    player.set_hide_duplicates(true);
+    auto expected = shuffled;
+    std::erase(expected, std::size_t{0});
+    check(player.queue() == expected, "dedup retains surviving shuffle/history order");
+    player.set_hide_duplicates(false);
+    check(player.queue().size() == 4 && std::equal(expected.begin(), expected.end(), player.queue().begin()), "restored duplicates append to shuffled queue");
+    player.set_shuffle(false);
+    player.play_queue({3,1,0}, 1);
+    player.set_hide_duplicates(true);
+    check(player.queue() == std::vector<std::size_t>({3,1}), "subset duplicate filtering keeps playlist order and current");
+    player.replace_library(osu_player::Library{tracks});
+    check(player.queue() == std::vector<std::size_t>({3,1}) && player.current_index() == 1, "refresh keeps hidden mode and restricted queue");
+    player.set_hide_duplicates(false);
+    check(player.queue() == std::vector<std::size_t>({3,1,0}), "subset restore uses original snapshot, not library or edited list");
+    player.set_hide_duplicates(true);
+    player.play_queue({0,1,2}, 0);
+    check(player.queue() == std::vector<std::size_t>({0,2}), "new queue observes enabled duplicate filtering");
+    player.next();
+    check(player.current_index() == 2, "next skips identical audio");
+    player.set_hide_duplicates(false);
+    check(player.queue() == std::vector<std::size_t>({0,1,2}), "new queue retains full membership for restore");
+    Fixture empty{0};
+    empty.controller.set_hide_duplicates(true); empty.controller.set_hide_duplicates(false);
+    check(empty.controller.queue().empty() && !empty.controller.current_index(), "toggle handles empty library");
+}
+
 }  // namespace
 
 int main()
@@ -474,6 +528,8 @@ int main()
         test_empty_and_bounds();
         test_transport();
         test_mute();
+        test_duplicate_toggle();
+        test_duplicate_toggle(true);
         test_eof_and_repeat();
         test_shuffle();
         test_scoped_queue();

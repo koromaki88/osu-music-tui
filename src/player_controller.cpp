@@ -61,6 +61,10 @@ void PlayerController::play_track(const std::size_t library_index)
     }
     const auto found = std::find(queue_.begin(), queue_.end(), library_index);
     if (found == queue_.end()) {
+        if (std::find(queue_order_.begin(), queue_order_.end(), library_index) != queue_order_.end()) {
+            play_queue(queue_order_, library_index, restricted_queue_);
+            return;
+        }
         std::vector<std::size_t> indices(library_.tracks().size());
         std::iota(indices.begin(), indices.end(), std::size_t{0});
         play_queue(std::move(indices), library_index, false);
@@ -79,6 +83,7 @@ void PlayerController::play_queue(std::vector<std::size_t> indices, const std::s
     }
     if (selected >= seen.size() || !seen[selected]) { throw std::invalid_argument{"selection is outside playback queue"}; }
     auto order = indices;
+    if (hide_duplicates_) { indices = library_.unique_tracks(indices, selected); }
     std::size_t position = static_cast<std::size_t>(std::find(indices.begin(), indices.end(), selected) - indices.begin());
     if (shuffle_) {
         std::swap(indices.front(), indices[position]);
@@ -239,12 +244,40 @@ void PlayerController::set_shuffle(const bool enabled)
         const auto offset = cursor_ ? *cursor_ + 1 : 0;
         std::shuffle(queue_.begin() + static_cast<std::ptrdiff_t>(offset), queue_.end(), random_);
     } else {
-        queue_ = queue_order_;
+        queue_ = hide_duplicates_ ? library_.unique_tracks(queue_order_, current) : queue_order_;
         if (current) { cursor_ = static_cast<std::size_t>(std::find(queue_.begin(), queue_.end(), *current) - queue_.begin()); }
     }
 }
 
 void PlayerController::set_repeat(const RepeatMode mode) noexcept { repeat_ = mode; }
+
+void PlayerController::rebuild_queue()
+{
+    const auto current = current_index();
+    auto allowed = hide_duplicates_ ? library_.unique_tracks(queue_order_, current) : queue_order_;
+    if (shuffle_) {
+        std::vector<bool> wanted(library_.tracks().size(), false);
+        for (const auto index : allowed) { wanted[index] = true; }
+        std::vector<std::size_t> updated;
+        updated.reserve(allowed.size());
+        for (const auto index : queue_) {
+            if (wanted[index]) { updated.push_back(index); wanted[index] = false; }
+        }
+        const auto existing = updated.size();
+        for (const auto index : allowed) { if (wanted[index]) { updated.push_back(index); } }
+        std::shuffle(updated.begin() + static_cast<std::ptrdiff_t>(existing), updated.end(), random_);
+        allowed = std::move(updated);
+    }
+    queue_ = std::move(allowed);
+    if (current) { cursor_ = static_cast<std::size_t>(std::find(queue_.begin(), queue_.end(), *current) - queue_.begin()); }
+}
+void PlayerController::set_hide_duplicates(const bool enabled)
+{
+    if (enabled == hide_duplicates_) { return; }
+    hide_duplicates_ = enabled;
+    rebuild_queue();
+}
+bool PlayerController::hide_duplicates() const noexcept { return hide_duplicates_; }
 
 void PlayerController::replace_library(Library library)
 {
@@ -302,6 +335,7 @@ void PlayerController::replace_library(Library library)
     queue_order_ = std::move(order);
     failed_tracks_ = std::move(failures);
     cursor_ = cursor;
+    if (hide_duplicates_) { rebuild_queue(); }
     if (!current) { state_ = queue_.empty() ? PlayerState::empty : PlayerState::stopped; }
     else {
         playback_.sample(audio_->position(), audio_->duration());

@@ -1,7 +1,9 @@
 #include "osu_player/library.hpp"
 
 #include <algorithm>
+#include <numeric>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -30,6 +32,33 @@ namespace {
     result.push_back('\0');
     result.append(track.audio_hash);
     return result;
+}
+
+[[nodiscard]] std::string normalized_name(const std::string_view text)
+{
+    std::string result;
+    result.reserve(text.size());
+    bool space = false;
+    for (char character : text) {
+        if (character == ' ' || character == '\t' || character == '\n' || character == '\r' ||
+            character == '\f' || character == '\v') {
+            space = !result.empty();
+            continue;
+        }
+        if (space) { result.push_back(' '); space = false; }
+        if (character >= 'A' && character <= 'Z') { character = static_cast<char>(character + ('a' - 'A')); }
+        result.push_back(character);
+    }
+    return result;
+}
+
+[[nodiscard]] std::string song_key(const std::string_view artist, const std::string_view title)
+{
+    auto name = normalized_name(artist);
+    auto song = normalized_name(title);
+    if (name.empty() || song.empty()) { return {}; }
+    // Length prefix avoids ambiguity even if metadata contains separator bytes.
+    return std::to_string(name.size()) + ":" + name + song;
 }
 
 // Compare folded bytes directly: sorting must not allocate two artist/title
@@ -92,6 +121,53 @@ Library::Library(std::vector<Track> tracks)
 const std::vector<Track>& Library::tracks() const noexcept
 {
     return tracks_;
+}
+
+std::vector<std::size_t> Library::unique_tracks(const std::span<const std::size_t> scope,
+                                             const std::optional<std::size_t> preferred) const
+{
+    // Union within this scope only: a hash match can bridge two metadata groups.
+    std::vector<std::size_t> parent(scope.size());
+    std::iota(parent.begin(), parent.end(), std::size_t{0});
+    const auto root = [&](std::size_t node) {
+        while (parent[node] != node) {
+            parent[node] = parent[parent[node]];
+            node = parent[node];
+        }
+        return node;
+    };
+    std::unordered_map<std::string_view, std::size_t> hashes;
+    std::unordered_map<std::string, std::size_t> names;
+    hashes.reserve(scope.size());
+    names.reserve(scope.size());
+    for (std::size_t position = 0; position < scope.size(); ++position) {
+        if (scope[position] >= tracks_.size()) { continue; }
+        const auto& track = tracks_[scope[position]];
+        const auto merge = [&](auto& map, auto key) {
+            if (key.empty()) { return; }
+            const auto [found, inserted] = map.emplace(std::move(key), position);
+            if (!inserted) { parent[root(position)] = root(found->second); }
+        };
+        merge(hashes, std::string_view{track.audio_hash});
+        merge(names, song_key(track.artist, track.title));
+        merge(names, song_key(track.display_artist(), track.display_title()));
+    }
+    std::vector<std::size_t> representatives(scope.size(), scope.size());
+    for (std::size_t position = 0; position < scope.size(); ++position) {
+        if (scope[position] >= tracks_.size()) { continue; }
+        auto& representative = representatives[root(position)];
+        if (representative == scope.size() || (preferred && scope[position] == *preferred)) {
+            representative = position;
+        }
+    }
+    std::vector<std::size_t> result;
+    result.reserve(scope.size());
+    for (std::size_t position = 0; position < scope.size(); ++position) {
+        if (scope[position] < tracks_.size() && representatives[root(position)] == position) {
+            result.push_back(scope[position]);
+        }
+    }
+    return result;
 }
 
 std::vector<std::size_t> Library::search(const std::string_view query) const

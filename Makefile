@@ -131,6 +131,7 @@ _test: bin/osu-player bin/storage-path-tests bin/library-tests bin/audio-player-
 	python3 tests/audio_integration.py
 	python3 tests/tui_integration.py
 	python3 tests/collections_integration.py
+	python3 tests/duplicates_integration.py
 	python3 tests/overlay_integration.py
 	python3 tests/lastfm_integration.py
 	python3 tests/refresh_integration.py

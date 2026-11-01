@@ -16,6 +16,7 @@ struct Settings {
     std::string discord_application_id;
     bool lastfm_enabled{};
     bool overlay_enabled{};
+    bool hide_duplicates{};
     bool operator==(const Settings&) const = default;
 };
 

@@ -49,6 +49,8 @@ public:
     void shutdown();
     void set_volume(float volume);
     void set_muted(bool muted);
+    void set_hide_duplicates(bool enabled);
+    [[nodiscard]] bool hide_duplicates() const noexcept;
     void set_shuffle(bool enabled);
     void set_repeat(RepeatMode mode) noexcept;
     // Keeps the loaded stream untouched when stable ID + hash survives. If it
@@ -78,6 +80,7 @@ private:
     void reshuffle_cycle();
     void fail_session();
     void end_playback(PlaybackEndReason reason);
+    void rebuild_queue();
 
     Library library_;
     std::unique_ptr<AudioPlayer> audio_;
@@ -92,6 +95,7 @@ private:
     bool shuffle_{};
     float volume_{0.7F};
     bool muted_{};
+    bool hide_duplicates_{};
     PlaybackErrors errors_;
     PlaybackMonitor playback_;
 };
