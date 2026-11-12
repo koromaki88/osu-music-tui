@@ -3,6 +3,10 @@
 A terminal music player for an existing osu!(lazer) library. Browse and search your
 music, stream playback, shuffle, repeat, and optionally connect Discord or Last.fm.
 
+> [!WARNING]
+> Generative AI was heavily applied to develop the codebase for this project.
+> This was intended for personal use, proceed at your own risk.
+
 > [!IMPORTANT]
 > Close lazer before indexing or refreshing. The player never modifies the original
 > database or content files, and playback never starts automatically.
