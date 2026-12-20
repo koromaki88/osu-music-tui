@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Discord and Last.fm](INTEGRATIONS.md)
 
-Examples use `osu-player`; substitute `./osu-music-player-0.6.2-x86_64.AppImage` for an AppImage
+Examples use `osu-player`; substitute `./osu-music-player-0.6.3-x86_64.AppImage` for an AppImage
 or `./bin/osu-player` for a source build.
 
 ## Open a library
@@ -13,12 +13,16 @@ or `./bin/osu-player` for a source build.
 > to the original database/content store.
 
 ```bash
-osu-player tui                                      # ~/.local/share/osu
+osu-player tui                                      # saved location or ~/.local/share/osu
 osu-player tui --osu-dir /path/to/osu-data
 osu-player tui --index-timeout 900                    # default: 300 seconds
 osu-player tui --no-cache
 osu-player tui artifacts/library.ndjson              # existing export
 ```
+
+Set `osu_directory` in `settings.json` to [remember a custom library location](../README.md#library-location).
+An explicit path overrides the setting for that run; opening an existing export
+uses the paths in that export instead.
 
 Source builds need `make indexer` first; packages include the adapter. No build/restore
 runs inside the UI. For a custom adapter, pass `--indexer /absolute/path/to/executable`;
@@ -372,9 +376,9 @@ credentials or listening-history files.
 ## AppImage without FUSE
 
 ```bash
-./osu-music-player-0.6.2-x86_64.AppImage --appimage-extract-and-run tui
+./osu-music-player-0.6.3-x86_64.AppImage --appimage-extract-and-run tui
 # Or extract once to avoid decompression on every launch:
-./osu-music-player-0.6.2-x86_64.AppImage --appimage-extract
+./osu-music-player-0.6.3-x86_64.AppImage --appimage-extract
 ./squashfs-root/AppRun tui
 ```
 

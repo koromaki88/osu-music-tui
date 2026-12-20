@@ -17,6 +17,7 @@ struct Settings {
     bool lastfm_enabled{};
     bool overlay_enabled{};
     bool hide_duplicates{};
+    std::filesystem::path osu_directory; // Empty uses the built-in default.
     bool operator==(const Settings&) const = default;
 };
 

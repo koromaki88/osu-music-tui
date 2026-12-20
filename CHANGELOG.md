@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.6.3
+
+- Added an optional `osu_directory` setting to remember a custom osu!(lazer) data
+  directory. A command-line path still overrides it for a single run.
+
 ## 0.6.2
 
 - Added uppercase `D` to toggle show-all / hide duplicates (identical audio hashes

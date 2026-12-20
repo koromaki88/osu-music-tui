@@ -4,6 +4,7 @@
 #include "osu_player/library_view.hpp"
 #include "osu_player/player_controller.hpp"
 #include "osu_player/settings.hpp"
+#include "osu_player/storage_path.hpp"
 #include "osu_player/discord_presence.hpp"
 #include "osu_player/lastfm_presence.hpp"
 #include "osu_player/terminal_text.hpp"
@@ -478,11 +479,6 @@ void search_key(const wint_t key, const bool special, LibraryView& view,
 
 int run_tui_command(RefreshOptions options)
 {
-    PlayerController player{Library{}, make_audio_player()};
-    LibraryView view{player.library()};
-    Terminal terminal;
-    SignalGuard signals;
-    BackendLogGuard backend_logs;
     Settings saved_settings;
     std::optional<std::filesystem::path> config_path;
     std::string settings_warning;
@@ -495,6 +491,15 @@ int run_tui_command(RefreshOptions options)
         // Preserve malformed/newer files rather than silently replacing them.
         settings_writable = false;
     }
+    if (!options.export_file && options.osu_directory.empty()) {
+        options.osu_directory = saved_settings.osu_directory.empty()
+            ? default_osu_data_directory() : saved_settings.osu_directory;
+    }
+    PlayerController player{Library{}, make_audio_player()};
+    LibraryView view{player.library()};
+    Terminal terminal;
+    SignalGuard signals;
+    BackendLogGuard backend_logs;
     player.set_volume(saved_settings.volume);
     player.set_shuffle(saved_settings.shuffle);
     player.set_repeat(saved_settings.repeat);
@@ -828,7 +833,8 @@ int run_tui_command(RefreshOptions options)
         if (discord) { discord->publish(playback_events, player.playback_snapshot()); }
         if (lastfm) { lastfm->publish(playback_events, player.playback_snapshot()); }
         const Settings current_settings{player.volume(), player.shuffle(), player.repeat(),
-                                         searching ? saved_query : view.query(), discord_enabled, discord_application_id, lastfm_enabled, overlay_enabled, player.hide_duplicates()};
+            searching ? saved_query : view.query(), discord_enabled, discord_application_id,
+            lastfm_enabled, overlay_enabled, player.hide_duplicates(), saved_settings.osu_directory};
         if (settings_writable && current_settings != saved_settings) {
             try {
                 save_settings(*config_path, current_settings);

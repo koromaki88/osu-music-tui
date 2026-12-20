@@ -60,6 +60,18 @@ Settings load_settings(const std::filesystem::path& path)
     const auto version = field(root.get(), "version");
     if (!json_object_is_type(version, json_type_int) || json_object_get_int64(version) != 1) { invalid(); }
     Settings settings;
+    if (const auto value = field(root.get(), "osu_directory")) {
+        if (!json_object_is_type(value, json_type_string)) {
+            throw std::runtime_error{"osu_directory must be an absolute path or empty"};
+        }
+        const std::string directory{json_object_get_string(value),
+            static_cast<std::size_t>(json_object_get_string_len(value))};
+        settings.osu_directory = directory;
+        if (directory.find('\0') != std::string::npos ||
+            (!directory.empty() && !settings.osu_directory.is_absolute())) {
+            throw std::runtime_error{"osu_directory must be an absolute path or empty"};
+        }
+    }
     if (const auto value = field(root.get(), "volume")) {
         if (!json_object_is_type(value, json_type_double) && !json_object_is_type(value, json_type_int)) { invalid(); }
         const double volume = json_object_get_double(value);
@@ -123,6 +135,9 @@ void save_settings(const std::filesystem::path& path, const Settings& settings)
 {
     Json root{json_object_new_object(), json_object_put};
     json_object_object_add(root.get(), "version", json_object_new_int(1));
+    if (!settings.osu_directory.empty()) {
+        json_object_object_add(root.get(), "osu_directory", json_object_new_string(settings.osu_directory.c_str()));
+    }
     json_object_object_add(root.get(), "volume", json_object_new_double(static_cast<double>(settings.volume)));
     json_object_object_add(root.get(), "shuffle", json_object_new_boolean(settings.shuffle));
     json_object_object_add(root.get(), "hide_duplicates", json_object_new_boolean(settings.hide_duplicates));

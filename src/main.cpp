@@ -1,6 +1,7 @@
 #include "osu_player/audio_probe.hpp"
 #include "osu_player/library_loader.hpp"
 #include "osu_player/play_command.hpp"
+#include "osu_player/settings.hpp"
 #include "osu_player/storage_path.hpp"
 #include "osu_player/tui_command.hpp"
 
@@ -32,6 +33,17 @@ constexpr std::string_view usage =
     "  tui      Browse and play an indexed library in the terminal UI.\n"
     "  library  Validate and print a normalized NDJSON music library.\n";
 
+std::filesystem::path configured_osu_data_directory()
+{
+    try {
+        const auto settings = osu_player::load_settings(osu_player::settings_path());
+        if (!settings.osu_directory.empty()) { return settings.osu_directory; }
+    } catch (const std::exception& error) {
+        std::cerr << "warning: settings: " << error.what() << '\n';
+    }
+    return osu_player::default_osu_data_directory();
+}
+
 int run_probe(const int argc, char* argv[])
 {
     if (argc != 3 && argc != 4) {
@@ -40,7 +52,7 @@ int run_probe(const int argc, char* argv[])
     }
 
     const std::filesystem::path osu_directory =
-        argc == 4 ? std::filesystem::path{argv[3]} : osu_player::default_osu_data_directory();
+        argc == 4 ? std::filesystem::path{argv[3]} : configured_osu_data_directory();
     const std::filesystem::path path = osu_player::content_path(osu_directory, argv[2]);
 
     if (!std::filesystem::is_regular_file(path)) {
@@ -105,13 +117,15 @@ int run_tui(const int argc, char* argv[])
         options.export_file = argv[2];
         return osu_player::run_tui_command(std::move(options));
     }
-    bool directory = false;
     for (int index = 2; index < argc; ++index) {
         const std::string_view argument{argv[index]};
         if (argument == "--no-cache") { options.use_cache = false; }
         else if ((argument == "--osu-dir" || argument == "--indexer" || argument == "--index-timeout") && index + 1 < argc) {
             const std::string_view value{argv[++index]};
-            if (argument == "--osu-dir") { options.osu_directory = value; directory = true; }
+            if (argument == "--osu-dir") {
+                if (value.empty()) { std::cerr << usage; return 2; }
+                options.osu_directory = value;
+            }
             else if (argument == "--indexer") { options.adapter_command = {std::string{value}}; }
             else {
                 int seconds{};
@@ -126,8 +140,6 @@ int run_tui(const int argc, char* argv[])
             return 2;
         }
     }
-    if (!directory) { options.osu_directory = osu_player::default_osu_data_directory(); }
-    if (options.osu_directory.empty()) { std::cerr << usage; return 2; }
     if (options.adapter_command.empty()) { options.adapter_command = osu_player::default_indexer_command(); }
     return osu_player::run_tui_command(std::move(options));
 }
@@ -153,7 +165,7 @@ int run(const int argc, char* argv[])
             return 2;
         }
         const std::filesystem::path directory = argc == 4
-            ? std::filesystem::path{argv[3]} : osu_player::default_osu_data_directory();
+            ? std::filesystem::path{argv[3]} : configured_osu_data_directory();
         return osu_player::run_play_command(osu_player::content_path(directory, argv[2]));
     }
     if (command == "queue") {

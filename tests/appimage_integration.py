@@ -88,10 +88,18 @@ def main():
             runtime = json.loads((appdir / "usr/lib/osu-player/indexer/osu-indexer.runtimeconfig.json").read_text())
             assert "framework" not in runtime["runtimeOptions"], "indexer must be self-contained"
             assert runtime["runtimeOptions"]["tfm"] == "net10.0"
-            with Session(launcher, arguments=["--osu-dir", str(source), "--no-cache"]) as session:
+            config_home = root / "config"
+            preferences = config_home / "osu-player/settings.json"
+            preferences.parent.mkdir(parents=True)
+            preferences.write_text(json.dumps({"version": 1, "osu_directory": str(source)}))
+            with Session(launcher, arguments=[], XDG_CONFIG_HOME=str(config_home)) as session:
                 session.expect("Library: 2", "Library indexed.")
+                session.send("q")
+                session.finish()
+            with Session(launcher, arguments=[], XDG_CONFIG_HOME=str(config_home)) as session:
+                session.expect("Library: 2", "Loaded cached library.")
                 session.send("r")
-                session.expect("Library indexed.")
+                session.expect("Library: 2", "Library indexed.")
                 session.send("q")
                 session.finish()
 
@@ -136,7 +144,7 @@ def main():
                                         text=True, capture_output=True, timeout=15)
                 assert result.returncode == 0 and "volume: 0.2" in result.stdout, result.stderr
         assert fingerprint(source) == before, "packaged adapter changed synthetic source files"
-    print("AppImage tests passed: version, relocation, synthetic Realm indexing, no installed dotnet, WAV/MP3/Ogg dummy playback, PTY controls, settings persistence, Discord setup/fake IPC")
+    print("AppImage tests passed: version, relocation, synthetic Realm indexing and saved location, no installed dotnet, WAV/MP3/Ogg dummy playback, PTY controls, settings persistence, Discord setup/fake IPC")
 
 
 if __name__ == "__main__":

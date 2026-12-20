@@ -10,6 +10,34 @@ All package validation used synthetic libraries/audio and fake services only.
 It did not launch the game, scan a real library, install or publish packages,
 or create commits/tags.
 
+## 0.6.3 — saved osu!(lazer) data directory
+
+Native `make -j4 test test-indexer` passed before each package build. The Arch
+build passed makepkg dependency checks (system .NET, no `--nodeps`) and its
+build-time tests. The combined `make test-arch-package` command reached the
+extracted-package tests but hit the command runner's time limit. Rerunning the
+same extracted-package suite against the unchanged artifact passed, including
+indexing and refreshing a synthetic Realm library using only `osu_directory`.
+The AppImage passed `make test-appimage`, including relocation, use of the saved
+location without system .NET, and minimal-container indexing and CA fallback.
+Its baseline is x86-64/glibc 2.36 with bundled .NET runtime 10.0.13.
+
+| Artifact | Size | Result |
+|---|---|---|
+| `artifacts/arch/osu-music-player-0.6.3-1-x86_64.pkg.tar.zst` | 4.5 MiB | Built; extracted-package validation passed |
+| `artifacts/dist/osu-music-player-0.6.3-x86_64.AppImage` | 101.3 MiB | Passed `make test-appimage` |
+
+- **AppImage SHA-256:** `1e0ebb37aaa79387d1696a05129b075fa96957197169dba987391cf5b65fb014`
+- **Arch SHA-256:** `7acd0ae29d14c4de1d0540b0646eb7e36de3d4d87e8073027e0a25a80d86112c`
+- **Evidence:** `artifacts/releases/0.6.3/arch-PKGINFO.txt`, `native-logs/`, and
+  `arch-logs/` (including the successful `extracted-package.log` rerun),
+  `appimage-native-logs/`, `appimage-logs/`, and `appimage-manifest.json`.
+- **Release notes:** [osu-player-0.6.3-release-notes.md](../osu-player-0.6.3-release-notes.md).
+
+The Arch package was not rebuilt during AppImage validation. Neither package was
+installed or published, and no real library was scanned. AppImage FUSE mounting
+was not tested. This validation record was updated after the builds.
+
 ## 0.6.2 — reversible duplicate filtering
 
 Both formats were rebuilt and passed validation. Native `make -j4 test test-indexer`

@@ -43,9 +43,9 @@ A minimal-image smoke test checks standalone indexing and CA fallback selection.
 ### Outputs
 
 ```text
-artifacts/dist/osu-music-player-0.6.2-x86_64.AppImage
-artifacts/dist/osu-music-player-0.6.2-x86_64.AppImage.sha256
-artifacts/dist/osu-music-player-0.6.2-x86_64.AppImage.manifest.json
+artifacts/dist/osu-music-player-0.6.3-x86_64.AppImage
+artifacts/dist/osu-music-player-0.6.3-x86_64.AppImage.sha256
+artifacts/dist/osu-music-player-0.6.3-x86_64.AppImage.manifest.json
 ```
 
 The filename uses `osu-music-player-<VERSION>-x86_64.AppImage`, reading the release

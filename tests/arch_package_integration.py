@@ -66,6 +66,25 @@ def main():
             session.send("q")
             session.finish()
         assert fingerprint(source) == before, "packaged adapter modified source files"
+
+        custom_source = source.rename(root / "custom osu data")
+        config_home = root / "config"
+        preferences = config_home / "osu-player/settings.json"
+        preferences.parent.mkdir(parents=True)
+        preferences.write_text(json.dumps({"version": 1, "osu_directory": str(custom_source)}))
+        environment = {"HOME": str(home), "XDG_CACHE_HOME": str(home / "cache"),
+                       "XDG_CONFIG_HOME": str(config_home)}
+        with Session(player, arguments=[], **environment) as session:
+            session.expect("Library: 2", "Library indexed.")
+            session.send("q")
+            session.finish()
+        with Session(player, arguments=[], **environment) as session:
+            session.expect("Library: 2", "Loaded cached library.")
+            session.send("r")
+            session.expect("Library: 2", "Library indexed.")
+            session.send("q")
+            session.finish()
+        assert fingerprint(custom_source) == before, "packaged adapter modified the configured source"
         audio = root / "audio"
         with wave.open(str(audio), "wb") as output:
             output.setnchannels(1)
@@ -93,7 +112,7 @@ def main():
         discord_root = root / "discord"
         discord_root.mkdir()
         exercise_discord(player, discord_root)
-    print("Arch package tests passed: version/ABI metadata, packaged indexer, default directory, dummy playback/PTY, settings persistence, favorites/playlists, Discord setup/fake IPC")
+    print("Arch package tests passed: version/ABI metadata, packaged indexer, default and configured directories, dummy playback/PTY, settings persistence, favorites/playlists, Discord setup/fake IPC")
 
 
 if __name__ == "__main__":

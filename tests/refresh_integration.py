@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import subprocess
 import tempfile
 import time
 import wave
@@ -25,6 +26,8 @@ root = Path(__file__).parent
 assert sys.argv[1] == "--osu-dir" and len(sys.argv) == 3
 assert Path(sys.argv[2]) in (root / "osu data ; literal", root / "other source", root / "home/.local/share/osu")
 config = json.loads((root / "config.json").read_text())
+if "expected_source" in config:
+    assert Path(sys.argv[2]) == Path(config["expected_source"]), sys.argv[2]
 # Simulate a private Realm snapshot left behind even on forced termination.
 snapshot = Path(tempfile.mkdtemp(prefix="fake-realm-")) / "client.realm"
 snapshot.write_text("synthetic private snapshot")
@@ -240,6 +243,48 @@ def exercise(executable, root):
         session.send("q")
         session.finish()
     check((default_source / "client.realm").read_bytes() == original, "default source was modified")
+
+    # A saved source survives preference writes, even with a one-off CLI override.
+    config_home = root / "settings"
+    preferences = config_home / "osu-player/settings.json"
+    preferences.parent.mkdir(parents=True)
+    preferences.write_text(json.dumps({"version": 1, "osu_directory": str(source)}))
+    saved_environment = environment | {"HOME": str(home), "XDG_CONFIG_HOME": str(config_home)}
+    saved_arguments = ["--indexer", str(adapter), "--no-cache"]
+    configure(expected_source=str(source))
+    with Session(executable, arguments=saved_arguments, **saved_environment) as session:
+        session.expect("Library indexed.", "Library: 2")
+        session.send("+")
+        session.expect("Volume: 75%")
+        session.send("q")
+        session.finish()
+    check(json.loads(preferences.read_text())["osu_directory"] == str(source), "saving dropped the library location")
+
+    configure(expected_source=str(other))
+    with Session(executable, arguments=[*saved_arguments, "--osu-dir", str(other)], **saved_environment) as session:
+        session.expect("Library indexed.", "Library: 2")
+        session.send("+")
+        session.expect("Volume: 80%")
+        session.send("q")
+        session.finish()
+    check(json.loads(preferences.read_text())["osu_directory"] == str(source), "CLI override changed the saved location")
+
+    audio_hash = records[0]["audio_hash"]
+    content = source / "files" / audio_hash[:1] / audio_hash[:2] / audio_hash
+    content.parent.mkdir(parents=True)
+    content.hardlink_to(audio)
+    result = subprocess.run([executable, "probe", audio_hash], env=os.environ | saved_environment,
+                            check=True, capture_output=True, text=True, timeout=5)
+    check(f'path: "{content}"' in result.stdout.splitlines(), "probe did not use the saved location")
+
+    configure(expected_source=str(default_source))
+    for settings in ({"version": 1, "osu_directory": ""}, {"version": 1}):
+        preferences.write_text(json.dumps(settings))
+        with Session(executable, arguments=saved_arguments, **saved_environment) as session:
+            session.expect("Library indexed.", "Library: 2")
+            session.send("q")
+            session.finish()
+    configure()
     (default_source / "client.realm").unlink()
     with Session(executable, arguments=[], **(environment | {"HOME": str(home)})) as session:
         session.expect("Refresh failed:", "cannot stat")
@@ -298,7 +343,7 @@ def main():
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="osu-refresh-test-") as directory:
         exercise(options.player_binary, Path(directory))
-    print("refresh/cache PTY tests passed: nonblocking refresh, cache reuse, failures, timeout, cancellation, read-only sources")
+    print("refresh/cache PTY tests passed: nonblocking refresh, cache reuse, failures, timeout, cancellation, read-only sources, saved location")
 
 
 if __name__ == "__main__":

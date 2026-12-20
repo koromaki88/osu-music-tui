@@ -16,8 +16,8 @@ music, stream playback, shuffle, repeat, and optionally connect Discord or Last.
 ### AppImage
 
 ```bash
-chmod +x osu-music-player-0.6.2-x86_64.AppImage
-./osu-music-player-0.6.2-x86_64.AppImage tui
+chmod +x osu-music-player-0.6.3-x86_64.AppImage
+./osu-music-player-0.6.3-x86_64.AppImage tui
 ```
 
 Requires Linux x86-64, glibc 2.36+, a UTF-8 locale, and working host audio. The
@@ -27,20 +27,34 @@ use `--appimage-extract-and-run tui`.
 ### Arch Linux
 
 ```bash
-sudo pacman -U artifacts/arch/osu-music-player-0.6.2-1-x86_64.pkg.tar.zst
+sudo pacman -U artifacts/arch/osu-music-player-0.6.3-1-x86_64.pkg.tar.zst
 osu-player tui
 ```
 
-Use an up-to-date Arch system. The native package uses system libraries and the
-.NET 10 runtime. Current packages are local, unsigned builds—not published downloads.
+Use an up-to-date Arch system. The native package includes the indexer and uses
+system libraries and the .NET 10 runtime; no SDK or `make indexer` is needed.
+Current packages are local, unsigned builds—not published downloads.
 Public distribution is pending licensing review.
 
 ### Library location
 
-The default library is `~/.local/share/osu`. For another location:
+The default library is `~/.local/share/osu`. To remember another location, quit
+`osu-player` and edit `~/.config/osu-player/settings.json` (or
+`$XDG_CONFIG_HOME/osu-player/settings.json` if set to an absolute path). Add the
+`osu_directory` field to your existing settings, or create the file with:
+
+```json
+{
+  "version": 1,
+  "osu_directory": "/path/to/osu-data"
+}
+```
+
+Use the absolute path to the directory containing `client.realm`. Remove the
+field or set it to `""` to go back to `~/.local/share/osu`. For a one-time override:
 
 ```bash
-osu-player tui --osu-dir /path/to/osu-data
+osu-player tui --osu-dir "/path/to/osu-data"
 ```
 
 ## Main controls
